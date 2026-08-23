@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>築見台灣｜預售屋資訊與找屋顧問</title>
+  <!-- 引入 Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #e85835;
+      --primary-dark: #cc4522;
+      --bg-dark: #183f35;
+      --text-main: #1e2b24;
+      --text-muted: #6b7770;
+      --bg-light: #f5f6f3;
+      --border-color: #e5e7e2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Microsoft JhengHei', '微軟正黑體', -apple-system, sans-serif; }
+    body { background: #fff; color: var(--text-main); line-height: 1.6; }
+    a { text-decoration: none; color: inherit; }
+    button { cursor: pointer; font-family: inherit; }
+
+    /* 頁首導覽 */
+    header {
+      height: 70px;
+      padding: 0 6vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 10;
+    }
+    .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo span { color: var(--primary); }
+    nav { display: flex; gap: 28px; font-size: 14px; font-weight: 600; }
+    nav a:hover { color: var(--primary); }
+    .btn-orange {
+      background: var(--primary);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .2s;
+    }
+    .btn-orange:hover { background: var(--primary-dark); }
+
+    /* 主視覺 Banner */
+    .hero {
+      background: linear-gradient(rgba(10, 30, 24, 0.75), rgba(10, 30, 24, 0.75)), 
+                  url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80') center/cover;
+      color: #fff;
+      padding: 90px 6vw 100px;
+      text-align: center;
+    }
+    .hero p.tagline { color: #ffbe98; font-size: 14px; font-weight: 700; letter-spacing: 2px; margin-bottom: 12px; }
+    .hero h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; margin-bottom: 18px; line-height: 1.3; }
+    .hero p.desc { font-size: 16px; color: #d0ded6; max-width: 600px; margin: 0 auto 35px; }
+    
+    /* 精選建案區 */
+    .section-container { padding: 70px 6vw; max-width: 1200px; margin: 0 auto; }
+    .section-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; }
+    .section-header h2 { font-size: 26px; font-weight: 800; }
+    .section-header p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+    
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+    }
+    .card {
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0,0,0,0.06); }
+    .card-img {
+      height: 190px;
+      background: #ccc center/cover;
+      position: relative;
+      padding: 12px;
+    }
+    .card-badge {
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .card-body { padding: 20px; }
+    .card-body .area { font-size: 12px; color: var(--text-muted); }
+    .card-body h3 { font-size: 19px; margin: 6px 0; }
+    .card-body .spec { font-size: 13px; color: #555; margin-bottom: 14px; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 14px; }
+    .card-footer strong { font-size: 20px; color: var(--primary); }
+
+    /* 顧問 CTA 區塊 */
+    .cta-banner {
+      background: var(--bg-dark);
+      color: #fff;
+      padding: 60px 6vw;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin: 40px auto;
+      max-width: 1200px;
+    }
+    .cta-banner h2 { font-size: 28px; margin-bottom: 8px; }
+    .cta-banner p { color: #b8cec4; font-size: 14px; }
+
+    /* 彈窗遮罩與表單 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 25, 20, 0.65);
+      z-index: 100;
+      place-items: center;
+      padding: 20px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.active { display: grid; }
+    .modal-card {
+      background: #fff;
+      width: min(440px, 100%);
+      border-radius: 10px;
+      padding: 36px 30px;
+      position: relative;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 18px;
+      background: none;
+      border: 0;
+      font-size: 26px;
+      color: #999;
+    }
+    .modal-close:hover { color: #333; }
+    .modal-tag { color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+    .modal-title { font-size: 24px; margin: 4px 0 8px; }
+    .modal-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 22px; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; color: #444; margin-bottom: 6px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+
+    .form-btn {
+      width: 100%;
+      padding: 13px;
+      background: var(--primary);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .form-btn:disabled { background: #ccc; cursor: not-allowed; }
+    .form-msg {
+      margin-top: 14px;
+      font-size: 13px;
+      text-align: center;
+      min-height: 20px;
+      font-weight: 600;
+    }
+    .form-msg.success { color: #079644; }
+    .form-msg.error { color: #d63d27; }
+
+    /* 頁尾 */
+    footer {
+      background: #15251f;
+      color: #9db2a8;
+      padding: 40px 6vw;
+      text-align: center;
+      font-size: 12px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 導覽列 -->
+  <header>
+    <a href="#" class="logo"><span>築見</span>台灣</a>
+    <nav>
+      <a href="#projects">精選預售</a>
+      <a href="#consult">找屋顧問</a>
+    </nav>
+    <button class="btn-orange" id="btn-open-modal-nav">免費找屋顧問</button>
+  </header>
+
+  <!-- 主視覺 -->
+  <section class="hero">
+    <p class="tagline">TAIWAN REAL ESTATE</p>
+    <h1>遇見，理想的未來居所</h1>
+    <p class="desc">整合全台最新預售屋建案資訊與市場行情，專業顧問團隊陪您找到最合適的家。</p>
+    <button class="btn-orange" style="padding: 14px 28px; font-size: 15px;" id="btn-open-modal-hero">立即預約專人諮詢</button>
+  </section>
+
+  <!-- 精選建案清單 -->
+  <section class="section-container" id="projects">
+    <div class="section-header">
+      <div>
+        <h2>精選預售建案</h2>
+        <p>嚴選優質地段與潛力生活圈</p>
+      </div>
+    </div>
+    <div class="cards-grid">
+      <article class="card">
+        <div class="card-img" style="background-image: url('https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=600&q=80')">
+          <span class="card-badge">桃園青埔</span>
+        </div>
+        <div class="card-body">
+          <span class="area">桃園市・中壢區</span>
+          <h3>三本千晴</h3>
+          <p class="spec">2－4 房 ｜ 28－52 坪</p>
+          <div class="card-footer">
+            <strong>46 萬/坪起</strong>
+            <button class="btn-orange btn-card-consult" data-project="三本千晴">預約賞屋</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-img" style="background-image: url('https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=600&q=80')">
+          <span class="card-badge">台北信義</span>
+        </div>
+        <div class="card-body">
+          <span class="area">台北市・信義區</span>
+          <h3>國美森遇</h3>
+          <p class="spec">3－4 房 ｜ 36－68 坪</p>
+          <div class="card-footer">
+            <strong>98 萬/坪起</strong>
+            <button class="btn-orange btn-card-consult" data-project="國美森遇">預約賞屋</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-img" style="background-image: url('https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=600&q=80')">
+          <span class="card-badge">台中七期</span>
+        </div>
+        <div class="card-body">
+          <span class="area">台中市・西屯區</span>
+          <h3>松雍匯</h3>
+          <p class="spec">2－3 房 ｜ 26－45 坪</p>
+          <div class="card-footer">
+            <strong>72 萬/坪起</strong>
+            <button class="btn-orange btn-card-consult" data-project="松雍匯">預約賞屋</button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 顧問推薦橫幅 -->
+  <section class="section-container" id="consult">
+    <div class="cta-banner">
+      <div>
+        <h2>還不確定從哪裡開始找？</h2>
+        <p>告訴我們您的預算與需求，專屬顧問將為您量身整理合適的建案清單。</p>
+      </div>
+      <button class="btn-orange" style="background:#fff; color:var(--text-main);" id="btn-open-modal-cta">免費找屋顧問服務 →</button>
+    </div>
+  </section>
+
+  <!-- 找屋顧問彈窗表單 -->
+  <div class="modal-overlay" id="consult-modal">
+    <div class="modal-card">
+      <button class="modal-close" id="btn-close-modal">×</button>
+      <span class="modal-tag">FREE ADVISOR</span>
+      <h3 class="modal-title">免費找屋顧問</h3>
+      <p class="modal-subtitle">留下您的聯絡方式，專業顧問將於 1 個工作天內與您聯繫。</p>
+
+      <form id="consult-form">
+        <div class="form-group">
+          <label for="input-name">您的姓名 *</label>
+          <input type="text" id="input-name" placeholder="請輸入姓名" required>
+        </div>
+        <div class="form-group">
+          <label for="input-phone">手機號碼 *</label>
+          <input type="tel" id="input-phone" placeholder="例：0912345678" maxlength="10" required>
+        </div>
+        <div class="form-group">
+          <label for="input-email">電子信箱 *</label>
+          <input type="email" id="input-email" placeholder="例：hello@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="input-area">感興趣的區域 / 建案</label>
+          <input type="text" id="input-area" placeholder="例：雙北地區、青埔、或特定建案">
+        </div>
+        
+        <button type="submit" class="form-btn" id="btn-submit">立即送出預約</button>
+        <div class="form-msg" id="form-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 頁尾 -->
+  <footer>
+    <p>© 2026 築見台灣 預售屋資訊與找屋顧問平台</p>
+  </footer>
+
+  <!-- 前端邏輯與 Supabase 連線 -->
+  <script>
+    // =========================================================================
+    // 【1. Supabase 設定】請填入您在 Supabase 後台 Project Settings -> API 取得的資訊
+    // =========================================================================
+    const SUPABASE_URL = 'https://gcyobxaqtcilfrrtpmgx.supabase.co'; // 請換成您的 Project URL
+    const SUPABASE_ANON_KEY = 'sb_publishable_kI-wvFRVqClT-bIblXPL3w_2b9cmuIo'; // 請換成您的 anon / publishable key
+
+    // 初始化 Supabase
+    let supabaseClient = null;
+    try {
+      if (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      console.warn('Supabase 初始化提醒:', e);
+    }
+
+    // =========================================================================
+    // 【2. 彈窗控制】
+    // =========================================================================
+    const modal = document.querySelector('#consult-modal');
+    const btnClose = document.querySelector('#btn-close-modal');
+    const msgEl = document.querySelector('#form-msg');
+    const areaInput = document.querySelector('#input-area');
+
+    function openModal(defaultProject = '') {
+      if (defaultProject) {
+        areaInput.value = `預約建案：${defaultProject}`;
+      }
+      msgEl.textContent = '';
+      msgEl.className = 'form-msg';
+      modal.classList.add('active');
+    }
+
+    function closeModal() {
+      modal.classList.remove('active');
+    }
+
+    document.querySelector('#btn-open-modal-nav')?.addEventListener('click', () => openModal());
+    document.querySelector('#btn-open-modal-hero')?.addEventListener('click', () => openModal());
+    document.querySelector('#btn-open-modal-cta')?.addEventListener('click', () => openModal());
+    document.querySelectorAll('.btn-card-consult').forEach(btn => {
+      btn.addEventListener('click', () => openModal(btn.dataset.project));
+    });
+
+    btnClose?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // =========================================================================
+    // 【3. 表單驗證與資料庫寫入】
+    // =========================================================================
+    const consultForm = document.querySelector('#consult-form');
+    const btnSubmit = document.querySelector('#btn-submit');
+
+    consultForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const name = document.querySelector('#input-name').value.trim();
+      const phone = document.querySelector('#input-phone').value.trim();
+      const email = document.querySelector('#input-email').value.trim();
+      const preferredArea = areaInput.value.trim();
+
+      // 欄位格式驗證
+      if (!name) {
+        showMsg('請填寫您的姓名。', 'error');
+        return;
+      }
+      if (!/^09\d{8}$/.test(phone)) {
+        showMsg('請輸入正確的 10 位數台灣手機號碼（例：0912345678）。', 'error');
+        return;
+      }
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        showMsg('請輸入正確的電子信箱格式。', 'error');
+        return;
+      }
+
+      // 檢查 Supabase Client 是否就緒
+      if (!supabaseClient) {
+        showMsg('尚未配置正確的 Supabase Project URL 或金鑰，請檢查設定。', 'error');
+        return;
+      }
+
+      try {
+        btnSubmit.disabled = true;
+        btnSubmit.textContent = '資料送出中...';
+        showMsg('', '');
+
+        // 寫入 Supabase consultation_requests 資料表
+        const { data, error } = await supabaseClient
+          .from('consultation_requests')
+          .insert([
+            {
+              name: name,
+              phone: phone,
+              email: email,
+              preferred_area: preferredArea || null,
+              notes: '來自網頁「免費找屋顧問表單」',
+              status: 'pending'
+            }
+          ]);
+
+        if (error) {
+          console.error('Supabase 寫入失敗:', error);
+          showMsg(`送出失敗（${error.message || '請確認資料表與權限'}）`, 'error');
+        } else {
+          showMsg('預約成功！專屬找屋顧問將在 1 個工作天內與您聯繫。', 'success');
+          consultForm.reset();
+          
+          // 2.5 秒後自動關閉彈窗
+          setTimeout(() => {
+            closeModal();
+            showMsg('', '');
+          }, 2500);
+        }
+      } catch (err) {
+        console.error('網路或系統異常:', err);
+        showMsg('連線異常，請確認您的網路連線或稍後再試。', 'error');
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = '立即送出預約';
+      }
+    });
+
+    function showMsg(text, type) {
+      msgEl.textContent = text;
+      msgEl.className = `form-msg ${type}`;
+    }
+  </script>
+</body>
+</html>
